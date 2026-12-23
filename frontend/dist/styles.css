@@ -1122,3 +1122,105 @@ html, body {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace-grid { grid-template-columns: 1fr; }
 }
+
+/* Mobile Portrait Layout (Android APK & Mobile WebView) */
+@media (max-width: 680px) {
+  .topbar {
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .brand-sub { display: none; }
+  .topbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .conn-indicator {
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .toolbar {
+    padding: 8px 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .toolbar-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .device-picker {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+  .select-input {
+    max-width: none;
+    width: 100%;
+    min-width: 100%;
+    height: 38px;
+    font-size: 13px;
+  }
+  .device-picker .btn {
+    flex: 1;
+    height: 38px;
+    font-size: 13px;
+  }
+  .toolbar-actions, .toolbar-actions .btn {
+    width: 100%;
+    height: 40px;
+    font-size: 13.5px;
+  }
+  .main-content {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .kpi-value { font-size: 18px; }
+  .kpi-value-md { font-size: 15px; }
+  .telemetry-split {
+    grid-template-columns: 1fr;
+  }
+  .activate-row .text-input,
+  .activate-row .btn {
+    height: 40px;
+    font-size: 14px;
+  }
+  .fault-list {
+    max-height: 220px;
+  }
+  .footer {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .footer-left {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .footer-tip {
+    border-left: none;
+    padding-left: 0;
+  }
+  .footer-actions {
+    width: 100%;
+  }
+  .footer-actions .btn {
+    flex: 1;
+    height: 38px;
+  }
+}
+
+body.mobile-app #channelSeg,
+body.mobile-app #updateTriggerBtn {
+  display: none !important;
+}

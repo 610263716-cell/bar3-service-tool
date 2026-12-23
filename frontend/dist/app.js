@@ -1,8 +1,10 @@
 (() => {
   'use strict';
 
-  // ---- Dual Backend Bridge (Wails v2 native OR Win7 local HTTP server) ----
+  // ---- Unified Backend Bridge (Wails v2 Desktop | Capacitor Android APK | Win7 HTTP) ----
   const isWails = () => !!(window.go && window.go.main && window.go.main.App);
+  const isNativeMobile = () => !!(window.BAR3Mobile && window.BAR3Mobile.isNativeAndroid());
+  let mobileBackendInstance = null;
 
   async function httpJson(url, opts) {
     const res = await fetch(url, opts);
@@ -13,17 +15,40 @@
     return res.json();
   }
 
+  function getActiveMobile() {
+    if (!mobileBackendInstance && window.BAR3Mobile) {
+      mobileBackendInstance = window.BAR3Mobile.createBackend(
+        (p) => handleDiagProgress(p),
+        () => {
+          state.connected = false;
+          state.deviceLabel = '';
+          updateConnUI();
+          showToast(state.lang === 'zh' ? 'BAR3 蓝牙连接已断开' : 'BAR3 Bluetooth disconnected');
+        }
+      );
+    }
+    return mobileBackendInstance;
+  }
+
   const backend = {
     async getAppInfo() {
       if (isWails()) return window.go.main.App.GetAppInfo();
-      return httpJson('/api/info');
+      if (isNativeMobile()) return getActiveMobile().getAppInfo();
+      try {
+        return await httpJson('/api/info');
+      } catch (_) {
+        if (window.BAR3Mobile) return getActiveMobile().getAppInfo();
+        throw new Error('No backend available');
+      }
     },
     async listDevices(channel) {
       if (isWails()) return window.go.main.App.ListDevices(channel);
+      if (mobileBackendInstance) return mobileBackendInstance.listDevices(channel);
       return httpJson(`/api/devices?channel=${encodeURIComponent(channel)}`);
     },
     async connect(channel, id, name) {
       if (isWails()) return window.go.main.App.Connect(channel, id, name);
+      if (mobileBackendInstance) return mobileBackendInstance.connect(channel, id, name);
       return httpJson('/api/connect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -32,14 +57,17 @@
     },
     async disconnect() {
       if (isWails()) return window.go.main.App.Disconnect();
+      if (mobileBackendInstance) return mobileBackendInstance.disconnect();
       return httpJson('/api/disconnect', { method: 'POST' });
     },
     async readAll() {
       if (isWails()) return window.go.main.App.ReadAll();
+      if (mobileBackendInstance) return mobileBackendInstance.readAll();
       return httpJson('/api/read-all', { method: 'POST' });
     },
     async activatePasscode(code) {
       if (isWails()) return window.go.main.App.ActivatePasscode(code);
+      if (mobileBackendInstance) return mobileBackendInstance.activatePasscode(code);
       return httpJson('/api/activate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -48,11 +76,13 @@
     },
     async buildReportText(lang) {
       if (isWails()) return window.go.main.App.BuildReportText(lang);
+      if (mobileBackendInstance) return mobileBackendInstance.buildReportText(lang);
       const r = await httpJson(`/api/report?lang=${encodeURIComponent(lang)}`);
       return r.text || '';
     },
     async exportReportFile(lang) {
       if (isWails()) return window.go.main.App.ExportReportFile(lang);
+      if (mobileBackendInstance) return mobileBackendInstance.exportReportFile(lang);
       const txt = await this.buildReportText(lang);
       if (!txt) throw new Error('No report data');
       const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
@@ -65,18 +95,22 @@
     },
     async getUpdaterStatus() {
       if (isWails()) return window.go.main.App.GetUpdaterStatus();
+      if (mobileBackendInstance) return mobileBackendInstance.getUpdaterStatus();
       return httpJson('/api/updater/status');
     },
     async checkForUpdate() {
       if (isWails()) return window.go.main.App.CheckForUpdate();
+      if (mobileBackendInstance) return mobileBackendInstance.checkForUpdate();
       return httpJson('/api/updater/check', { method: 'POST' });
     },
     async installUpdate() {
       if (isWails()) return window.go.main.App.InstallUpdate();
+      if (mobileBackendInstance) return mobileBackendInstance.installUpdate();
       throw new Error('Auto-install requires the standard desktop build; please open the release page to download.');
     },
     async openReleasePage() {
       if (isWails()) return window.go.main.App.OpenReleasePage();
+      if (mobileBackendInstance) return mobileBackendInstance.openReleasePage();
       return httpJson('/api/updater/open', { method: 'POST' });
     }
   };
@@ -904,16 +938,18 @@
     }
   });
 
+  function handleDiagProgress(p) {
+    if (!p || !p.total) return;
+    const pct = Math.round((p.step / p.total) * 100);
+    const stages = I18N[state.lang].stages || {};
+    const stageLabel = stages[p.stage] || t('reading');
+    $('progressBar').style.width = `${pct}%`;
+    $('progressText').textContent = `${stageLabel} ${pct}%`;
+  }
+
   // Wails runtime live progress & updater events
   if (window.runtime && window.runtime.EventsOn) {
-    window.runtime.EventsOn('diag:progress', (p) => {
-      if (!p || !p.total) return;
-      const pct = Math.round((p.step / p.total) * 100);
-      const stages = I18N[state.lang].stages || {};
-      const stageLabel = stages[p.stage] || t('reading');
-      $('progressBar').style.width = `${pct}%`;
-      $('progressText').textContent = `${stageLabel} ${pct}%`;
-    });
+    window.runtime.EventsOn('diag:progress', handleDiagProgress);
     window.runtime.EventsOn('updater:status', handleUpdaterStatus);
   }
 
@@ -924,7 +960,11 @@
       const info = await backend.getAppInfo();
       $('appVersionBadge').textContent = `v${info.version || '0.1.0'}`;
       if (info.win7Mode) $('win7Badge').classList.remove('hidden');
-      if (!info.bleAvailable) {
+      if (info.mobileMode) {
+        document.body.classList.add('mobile-app');
+        state.channel = 'ble';
+        updateChannelControls();
+      } else if (!info.bleAvailable) {
         $('chBleBtn').disabled = true;
         $('chBleBtn').classList.remove('active');
         $('chSerialBtn').classList.add('active');

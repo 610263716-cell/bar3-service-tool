@@ -9,9 +9,9 @@ import (
 const (
 	AppVersion = "0.1.0"
 	// Configure your dual-source release repositories here before publishing releases.
-	// Leave empty during local dev; both GitCode (domestic) and GitHub (overseas/Africa) are supported.
+	// Both GitCode (domestic) and GitHub (overseas/Africa) are supported with automatic fallback.
 	DefaultGitCodeRepo = ""
-	DefaultGitHubRepo  = ""
+	DefaultGitHubRepo  = "610263716-cell/bar3-service-tool"
 )
 
 // NewService constructs the dual-source auto-updater powered by gitcode-updater v0.2.0.

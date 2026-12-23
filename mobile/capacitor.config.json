@@ -1,0 +1,19 @@
+{
+  "appId": "com.bar3.servicetool",
+  "appName": "BAR3 Service Tool",
+  "webDir": "../frontend/dist",
+  "android": {
+    "backgroundColor": "#0f172a",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Scanning for BAR3...",
+        "cancel": "Cancel",
+        "availableDevices": "Available BAR3 Devices",
+        "noDeviceFound": "No BAR3 device found"
+      }
+    }
+  }
+}

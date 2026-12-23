@@ -3,9 +3,25 @@ build/bin/
 *.exe
 *.old
 *.syso
+*.apk
+*.aab
+
+# Signing keys (NEVER commit private Android keystores!)
+*.keystore
+*.jks
 
 # Wails auto-generated JS bindings
 frontend/dist/wailsjs/
+
+# Mobile / Android build caches & synced web copies
+mobile/node_modules/
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/android/app/src/main/assets/public/
+mobile/android/app/src/main/assets/capacitor.config.json
+mobile/android/capacitor-cordova-android-plugins/
 
 # OS & editor junk
 .DS_Store

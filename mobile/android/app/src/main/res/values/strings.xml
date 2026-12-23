@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BAR3 Service Tool</string>
+    <string name="title_activity_main">BAR3 Service Tool</string>
+    <string name="package_name">com.bar3.servicetool</string>
+    <string name="custom_url_scheme">com.bar3.servicetool</string>
+</resources>
