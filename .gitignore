@@ -1,0 +1,13 @@
+# Compiled binaries & build outputs
+build/bin/
+*.exe
+*.old
+*.syso
+
+# Wails auto-generated JS bindings
+frontend/dist/wailsjs/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.log

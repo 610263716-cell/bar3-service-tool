@@ -1,0 +1,21 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "BAR3-Service-Tool",
+  "outputfilename": "BAR3-Service-Tool",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "",
+  "wailsjsdir": "./frontend/dist",
+  "assetdir": "./frontend/dist",
+  "author": {
+    "name": "BAR3 Service Engineering"
+  },
+  "info": {
+    "companyName": "BAR3 Power Systems",
+    "productName": "BAR3 Service Tool",
+    "productVersion": "0.1.0",
+    "copyright": "Copyright (c) 2026",
+    "comments": "BAR3 Distributor Diagnostic & PAYG Activation Tool"
+  }
+}
