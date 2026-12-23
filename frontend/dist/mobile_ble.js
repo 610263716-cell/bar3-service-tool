@@ -5,10 +5,70 @@
   'use strict';
 
   const APP_VERSION = '0.1.0';
+  const GITHUB_REPO = '610263716-cell/bar3-service-tool';
+  const GITCODE_REPO = '';
   const SERVICE_UUID = '0000ffe0-0000-1000-8000-00805f9b34fb';
   const CHAR_UUID = '0000ffe1-0000-1000-8000-00805f9b34fb';
   const BAR3_MFG_ID_DEC = '513'; // 0x0201
   const BAR3_MFG_HEX_PREFIX = '000053af136a0101';
+
+  function normalizeVer(v) {
+    return String(v || '').trim().replace(/^v/i, '');
+  }
+
+  function compareVersions(a, b) {
+    const pa = normalizeVer(a).split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = normalizeVer(b).split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const da = pa[i] || 0;
+      const db = pb[i] || 0;
+      if (da !== db) return da > db ? 1 : -1;
+    }
+    return 0;
+  }
+
+  function pickApkAssetUrl(assets) {
+    if (!Array.isArray(assets)) return '';
+    const androidApk = assets.find((a) => a && /android.*\.apk$/i.test(String(a.name || '')) && a.browser_download_url);
+    if (androidApk) return androidApk.browser_download_url;
+    const anyApk = assets.find((a) => a && /\.apk$/i.test(String(a.name || '')) && a.browser_download_url);
+    return anyApk ? anyApk.browser_download_url : '';
+  }
+
+  function openExternalUrl(url) {
+    if (!url) return;
+    if (hasCapacitorBle() && typeof document !== 'undefined') {
+      // Capacitor BridgeWebViewClient intercepts external https:// navigation and launches Intent.ACTION_VIEW
+      // while keeping the WebView on the local app origin.
+      const a = document.createElement('a');
+      a.href = url;
+      a.rel = 'noopener noreferrer';
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { try { a.remove(); } catch (_) {} }, 200);
+      return;
+    }
+    if (typeof window !== 'undefined' && window.open) {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  async function fetchJsonWithTimeout(url, headers, timeoutMs) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs || 8000) : null;
+    try {
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: headers || {},
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      return res;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
 
   function hasCapacitorBle() {
     return !!(root.Capacitor && root.Capacitor.isNativePlatform && root.Capacitor.isNativePlatform()
@@ -63,6 +123,17 @@
     let webDevice = null;
     let webChar = null;
     let pendingResolver = null;
+    let lastUpdStatus = {
+      currentVersion: APP_VERSION,
+      repoConfigured: Boolean(GITHUB_REPO || GITCODE_REPO),
+      state: 'idle',
+      source: '',
+      latestVersion: '',
+      releaseUrl: GITHUB_REPO ? `https://github.com/${GITHUB_REPO}/releases` : '',
+      downloadUrl: '',
+      releaseNotes: '',
+      message: ''
+    };
     const extractor = core.createFrameExtractor();
 
     async function ensureCapInit() {
@@ -368,24 +439,114 @@
       },
 
       async getUpdaterStatus() {
-        return {
-          currentVersion: APP_VERSION,
-          repoConfigured: false,
-          state: 'idle',
-          message: 'Android APK updates via release download.'
-        };
+        return { ...lastUpdStatus };
       },
 
       async checkForUpdate() {
-        return this.getUpdaterStatus();
+        const sources = [];
+        if (GITHUB_REPO) {
+          sources.push({
+            name: 'github',
+            apiUrl: `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+            fallbackPage: `https://github.com/${GITHUB_REPO}/releases`
+          });
+        }
+        if (GITCODE_REPO) {
+          sources.push({
+            name: 'gitcode',
+            apiUrl: `https://api.gitcode.com/api/v5/repos/${GITCODE_REPO}/releases/latest`,
+            fallbackPage: `https://gitcode.com/${GITCODE_REPO}/releases`
+          });
+        }
+        if (!sources.length) {
+          lastUpdStatus = {
+            ...lastUpdStatus,
+            repoConfigured: false,
+            state: 'idle',
+            message: ''
+          };
+          return { ...lastUpdStatus };
+        }
+
+        let sawNoReleaseYet = false;
+        let sawFallbackPage = sources[0].fallbackPage;
+
+        for (const src of sources) {
+          try {
+            const res = await fetchJsonWithTimeout(src.apiUrl, {
+              Accept: 'application/vnd.github+json'
+            }, 8000);
+            if (res.status === 404) {
+              sawNoReleaseYet = true;
+              sawFallbackPage = src.fallbackPage;
+              continue;
+            }
+            if (!res.ok) continue;
+            const data = await res.json();
+            const remoteVer = normalizeVer(data.tag_name || data.name || '');
+            if (!remoteVer) continue;
+            const releaseUrl = data.html_url || src.fallbackPage;
+            const apkUrl = pickApkAssetUrl(data.assets) || releaseUrl;
+            const notes = String(data.body || '').trim();
+            const isNewer = compareVersions(remoteVer, APP_VERSION) > 0;
+            lastUpdStatus = {
+              currentVersion: APP_VERSION,
+              repoConfigured: true,
+              state: isNewer ? 'available' : 'up-to-date',
+              source: src.name,
+              latestVersion: remoteVer,
+              releaseUrl,
+              downloadUrl: apkUrl,
+              releaseNotes: notes,
+              message: ''
+            };
+            return { ...lastUpdStatus };
+          } catch (_) {
+            // Try next source or fall through to offline state
+          }
+        }
+
+        if (sawNoReleaseYet) {
+          lastUpdStatus = {
+            currentVersion: APP_VERSION,
+            repoConfigured: true,
+            state: 'up-to-date',
+            source: sources[0].name,
+            latestVersion: APP_VERSION,
+            releaseUrl: sawFallbackPage,
+            downloadUrl: sawFallbackPage,
+            releaseNotes: '',
+            message: ''
+          };
+          return { ...lastUpdStatus };
+        }
+
+        lastUpdStatus = {
+          ...lastUpdStatus,
+          repoConfigured: true,
+          state: 'offline',
+          message: ''
+        };
+        return { ...lastUpdStatus };
       },
 
       async installUpdate() {
-        throw new Error('Download the latest Android APK from the release page to upgrade.');
+        const target = lastUpdStatus.downloadUrl || lastUpdStatus.releaseUrl
+          || (GITHUB_REPO ? `https://github.com/${GITHUB_REPO}/releases` : '');
+        if (!target) {
+          throw new Error('Release URL is not configured.');
+        }
+        openExternalUrl(target);
+        return {
+          ...lastUpdStatus,
+          message: 'Opened browser to download the latest APK.'
+        };
       },
 
       async openReleasePage() {
-        return;
+        const target = lastUpdStatus.releaseUrl
+          || (GITHUB_REPO ? `https://github.com/${GITHUB_REPO}/releases` : '');
+        if (target) openExternalUrl(target);
       }
     };
   }
@@ -393,6 +554,8 @@
   root.BAR3Mobile = {
     isNativeAndroid: hasCapacitorBle,
     isWebBleSupported: hasWebBle,
-    createBackend: createMobileBackend
+    createBackend: createMobileBackend,
+    compareVersions,
+    pickApkAssetUrl
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -136,7 +136,7 @@
       reading: 'Reading...',
       kpiBattery: 'Battery & Health',
       kpiPayg: 'PAYG & Output',
-      kpiPower: 'Live Power Flow',
+      kpiPower: 'Live Power',
       kpiAlarms: 'System Health',
       notRead: 'Not Read',
       allClear: 'ALL CLEAR',
@@ -181,8 +181,10 @@
       serialTip: 'Serial 115200 8N1 (single-wire echo automatically filtered).',
       copyWhatsapp: 'Copy for WhatsApp',
       exportTxt: 'Export Report (.txt)',
+      shareReport: 'Share Report',
       copied: 'Copied to clipboard!',
       exported: 'Report exported:',
+      sharedToast: 'Share sheet opened',
       healthy: 'Healthy',
       aging: 'Aging',
       replace: 'Replace Soon',
@@ -205,12 +207,15 @@
       updCheckNow: 'Check Now',
       updChecking: 'Checking...',
       updInstall: 'Download & Restart',
+      updInstallMobile: 'Download APK',
       updInstalling: 'Downloading...',
+      updMobileOpening: 'Opening browser to download APK...',
       updNotConfigured: 'Release repository is not configured yet. Once GitHub / GitCode repo is set, dual-source auto-update will work automatically.',
       updIdleHint: 'Click "Check Now" to check for updates from GitHub / GitCode.',
       updUpToDate: 'You are already running the latest version.',
       updOffline: 'Offline or update server unreachable. You can continue using the tool offline.',
       updReadyFmt: (v) => `New version v${v} is ready to download and install.`,
+      updReadyMobileFmt: (v) => `New version v${v} is available. Tap "Download APK" to download and install over the current app.`,
       stages: {
         identity: 'Reading device info...',
         payg: 'Reading PAYG status...',
@@ -282,8 +287,10 @@
       serialTip: '串口 115200 8N1（已自动过滤单线串口本地回显）。',
       copyWhatsapp: '复制报修摘要 (WhatsApp)',
       exportTxt: '导出报告 (.txt)',
+      shareReport: '分享报告',
       copied: '已复制到剪贴板！',
       exported: '报告已导出：',
+      sharedToast: '已调起系统分享',
       healthy: '健康良好',
       aging: '轻度老化',
       replace: '建议更换',
@@ -306,12 +313,15 @@
       updCheckNow: '立即检查',
       updChecking: '正在检查...',
       updInstall: '下载并重启更新',
+      updInstallMobile: '下载最新安装包',
       updInstalling: '正在下载...',
+      updMobileOpening: '正在拉起浏览器下载最新 APK，下载完成后点击通知栏安装即可。',
       updNotConfigured: '暂未配置发布仓库地址。后续填入 GitCode / GitHub 仓库后，将自动启用国内外双源在线更新与 SHA256 校验。',
       updIdleHint: '点击“立即检查”检测 GitCode / GitHub 最新版本。',
       updUpToDate: '当前已是最新版本，无需更新。',
       updOffline: '当前处于离线状态或更新源暂不可达，不影响正常离线诊断使用。',
       updReadyFmt: (v) => `发现新版本 v${v}，支持一键下载校验并自动重启更新。`,
+      updReadyMobileFmt: (v) => `发现新版本 v${v}，点击“下载最新安装包”将拉起浏览器下载 APK 并覆盖安装。`,
       stages: {
         identity: '正在读取设备信息...',
         payg: '正在读取 PAYG 授权...',
@@ -330,8 +340,10 @@
     snap: null,
     activeTab: 'active',
     busy: false,
+    mobileMode: false,
     updStatus: null,
-    updBusy: false
+    updBusy: false,
+    promptedVersion: ''
   };
 
   const $ = (id) => document.getElementById(id);
@@ -357,9 +369,20 @@
       }
     });
     updateChannelControls();
+    updateExportButtonLabel();
     updateConnUI();
     if (state.snap) renderSnapshot(state.snap);
-    if (state.updStatus) renderUpdaterModal(state.updStatus);
+    if (state.updStatus) {
+      handleUpdaterStatus(state.updStatus);
+      renderUpdaterModal(state.updStatus);
+    }
+  }
+
+  function updateExportButtonLabel() {
+    const lbl = $('exportReportBtn') && $('exportReportBtn').querySelector('span[data-i18n]');
+    if (lbl) {
+      lbl.textContent = state.mobileMode ? t('shareReport') : t('exportTxt');
+    }
   }
 
   function updateChannelControls() {
@@ -531,7 +554,7 @@
     // KPI 1: Battery & Health
     $('kpiSoc').textContent = `${s.socPct}%`;
     $('kpiVbat').textContent = `${(s.vbatRawMv / 1000).toFixed(2)} V`;
-    $('kpiCap').textContent = `${s.remCapMah} / ${s.fullCapMah} mAh`;
+    $('kpiCap').textContent = `${s.remCapMah}/${s.fullCapMah} mAh`;
     $('kpiSoh').textContent = `SOH ${s.sohPct}%`;
     const fill = $('battBarFill');
     fill.style.width = `${Math.max(0, Math.min(100, s.socPct))}%`;
@@ -609,7 +632,7 @@
     $('valPOT').textContent = String(s.bootCount);
     $('valLVC').textContent = s.lastValidCode || '--';
     $('valCycles').textContent = `${s.cycleCount} (${(s.cycleTenths / 10).toFixed(1)})`;
-    $('valRuntime').textContent = `${(s.runMin / 60).toFixed(1)}h / ${(s.disMin / 60).toFixed(1)}h / ${(s.chgMin / 60).toFixed(1)}h`;
+    $('valRuntime').textContent = `${(s.runMin / 60).toFixed(1)}/${(s.disMin / 60).toFixed(1)}/${(s.chgMin / 60).toFixed(1)} h`;
 
     // Telemetry
     const bNames = I18N[state.lang].battStates;
@@ -769,7 +792,10 @@
       $('updProgressPct').textContent = `${pct}%`;
     } else if (s.state === 'available') {
       box.classList.add('ok');
-      text.textContent = I18N[state.lang].updReadyFmt(s.latestVersion);
+      text.textContent = state.mobileMode
+        ? I18N[state.lang].updReadyMobileFmt(s.latestVersion)
+        : I18N[state.lang].updReadyFmt(s.latestVersion);
+      installBtn.textContent = state.mobileMode ? t('updInstallMobile') : t('updInstall');
       installBtn.classList.remove('hidden');
     } else if (s.state === 'up-to-date') {
       box.classList.add('ok');
@@ -829,6 +855,15 @@
 
   async function runInstallUpdate() {
     if (state.updBusy) return;
+    if (state.mobileMode) {
+      try {
+        await backend.installUpdate();
+        showToast(t('updMobileOpening'));
+      } catch (err) {
+        renderUpdaterModal({ ...(state.updStatus || {}), state: 'error', message: String(err.message || err) });
+      }
+      return;
+    }
     state.updBusy = true;
     renderUpdaterModal({ ...(state.updStatus || {}), state: 'downloading', progressPct: 5 });
     const poll = setInterval(async () => {
@@ -916,7 +951,9 @@
     if (!state.snap) return;
     try {
       const saved = await backend.exportReportFile(state.lang);
-      if (saved) showToast(`${t('exported')} ${saved}`);
+      if (saved) {
+        showToast(state.mobileMode ? t('sharedToast') : `${t('exported')} ${saved}`);
+      }
     } catch (err) {
       showToast(String(err.message || err));
     }
@@ -961,9 +998,11 @@
       $('appVersionBadge').textContent = `v${info.version || '0.1.0'}`;
       if (info.win7Mode) $('win7Badge').classList.remove('hidden');
       if (info.mobileMode) {
+        state.mobileMode = true;
         document.body.classList.add('mobile-app');
         state.channel = 'ble';
         updateChannelControls();
+        updateExportButtonLabel();
       } else if (!info.bleAvailable) {
         $('chBleBtn').disabled = true;
         $('chBleBtn').classList.remove('active');
@@ -977,6 +1016,22 @@
       }
       const upd = await backend.getUpdaterStatus();
       handleUpdaterStatus(upd);
+
+      // Silent background check on mobile startup; auto-popup modal only when a newer release exists
+      if (info.mobileMode) {
+        setTimeout(async () => {
+          try {
+            const latest = await backend.checkForUpdate();
+            handleUpdaterStatus(latest);
+            if (latest && latest.state === 'available' && latest.latestVersion
+              && state.promptedVersion !== latest.latestVersion) {
+              state.promptedVersion = latest.latestVersion;
+              renderUpdaterModal(latest);
+              $('updateModal').classList.remove('hidden');
+            }
+          } catch (_) {}
+        }, 1500);
+      }
     } catch (err) {
       console.error('Init error:', err);
     }

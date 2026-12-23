@@ -74,3 +74,19 @@ test('BAR3Core parseActivateReply handles all PAYG replies', () => {
   assert.equal(core.parseActivateReply('<RE:FAIL>').ok, false);
   assert.equal(core.parseActivateReply('<RE:0007D,RPD:0006D23H59M>').ok, true);
 });
+
+test('BAR3Mobile version comparator and APK asset matcher', () => {
+  require('../frontend/dist/mobile_ble.js');
+  const mob = globalThis.BAR3Mobile;
+  assert.ok(mob, 'BAR3Mobile should register on globalThis');
+  assert.equal(mob.compareVersions('v0.2.0', '0.1.0'), 1);
+  assert.equal(mob.compareVersions('0.1.0', 'v0.1.0'), 0);
+  assert.equal(mob.compareVersions('0.1.0', '0.1.1'), -1);
+  assert.equal(mob.compareVersions('1.0.0', '0.9.9'), 1);
+
+  const apkUrl = mob.pickApkAssetUrl([
+    { name: 'BAR3-Service-Tool.exe', browser_download_url: 'https://example.com/app.exe' },
+    { name: 'BAR3-Service-Tool-android.apk', browser_download_url: 'https://example.com/app.apk' }
+  ]);
+  assert.equal(apkUrl, 'https://example.com/app.apk');
+});

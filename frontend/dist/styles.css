@@ -1127,21 +1127,46 @@ html, body {
 @media (max-width: 680px) {
   .topbar {
     padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 12px;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 8px;
+  }
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .brand-title {
+    font-size: 14px;
+    gap: 6px;
   }
   .brand-sub { display: none; }
   .topbar-right {
-    width: 100%;
-    justify-content: space-between;
+    display: contents;
+  }
+  #updateTriggerBtn {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    padding: 4px 9px;
+    font-size: 11px;
+    white-space: nowrap;
   }
   .conn-indicator {
-    flex: 1;
+    grid-column: 1;
+    grid-row: 2;
+    width: 100%;
     justify-content: center;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .lang-switch {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
   }
   .toolbar {
     padding: 8px 12px;
@@ -1183,8 +1208,38 @@ html, body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+  .kpi-card {
+    padding: 8px 9px;
+    gap: 4px;
+    min-width: 0;
+  }
+  .kpi-head {
+    gap: 4px;
+  }
+  .kpi-label {
+    font-size: 10px;
+    letter-spacing: 0.1px;
+    line-height: 1.25;
+  }
+  .kpi-card .badge {
+    font-size: 9.5px;
+    padding: 1.5px 6px;
+  }
   .kpi-value { font-size: 18px; }
   .kpi-value-md { font-size: 15px; }
+  .kpi-sub-val { font-size: 11px; }
+  .kpi-foot, .kpi-tags {
+    font-size: 10px;
+    gap: 2px 5px;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .kpi-meta {
+    font-size: 10px;
+  }
+  .kv-val {
+    font-size: 11.5px;
+  }
   .telemetry-split {
     grid-template-columns: 1fr;
   }
@@ -1193,8 +1248,36 @@ html, body {
     height: 40px;
     font-size: 14px;
   }
+  .card-faults .card-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+  .card-faults .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .card-faults .tab-btn {
+    justify-content: center;
+    padding: 5px 3px;
+    font-size: 10.5px;
+    gap: 3px;
+    white-space: nowrap;
+  }
+  .card-faults .tab-count {
+    font-size: 10px;
+    padding: 0 4px;
+  }
   .fault-list {
     max-height: 220px;
+  }
+  .modal-card {
+    max-width: calc(100vw - 24px);
+  }
+  .upd-meta-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
   }
   .footer {
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
@@ -1220,7 +1303,6 @@ html, body {
   }
 }
 
-body.mobile-app #channelSeg,
-body.mobile-app #updateTriggerBtn {
+body.mobile-app #channelSeg {
   display: none !important;
 }
